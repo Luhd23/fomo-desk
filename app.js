@@ -4,22 +4,29 @@
   var TOKEN_KEY = "desk_token";
   var DATA_KEY = "desk_data_path";
 
-  // 1) Extract #t= (Plan A) or #d= (Plan B) into localStorage, then strip hash immediately
+  // 1) Extract #t= (Plan A) or #d= (Plan B) into memory (+ localStorage when available), then strip hash immediately.
+  //    In-memory copies are kept as a fallback: on iOS Private Browsing / strict webviews localStorage may throw.
+  var hashData = null, hashToken = null;
+  function safeDecode(v) { try { return decodeURIComponent(v); } catch (e) { return v; } }
   (function () {
     var h = location.hash || "";
     var md = /[#&]d=([^&]+)/.exec(h);
     var mt = /[#&]t=([^&]+)/.exec(h);
     if (md) {
-      try { localStorage.setItem(DATA_KEY, decodeURIComponent(md[1])); localStorage.removeItem(TOKEN_KEY); } catch (e) {}
-      history.replaceState(null, "", location.pathname + location.search);
+      hashData = safeDecode(md[1]).trim() || null;
+      try { localStorage.setItem(DATA_KEY, hashData); localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
     } else if (mt) {
-      try { localStorage.setItem(TOKEN_KEY, decodeURIComponent(mt[1])); localStorage.removeItem(DATA_KEY); } catch (e) {}
-      history.replaceState(null, "", location.pathname + location.search);
+      hashToken = safeDecode(mt[1]).trim() || null;
+      try { localStorage.setItem(TOKEN_KEY, hashToken); localStorage.removeItem(DATA_KEY); } catch (e) {}
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
     }
   })();
 
   var token = null, dataPath = null;
   try { token = localStorage.getItem(TOKEN_KEY); dataPath = localStorage.getItem(DATA_KEY); } catch (e) {}
+  if (hashData) { dataPath = hashData; token = null; }
+  else if (hashToken) { token = hashToken; dataPath = null; }
   var isPlanB = !!dataPath;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -523,11 +530,82 @@
   // Expose minimal sheet helpers for UI verification
   window.DeskUI = { go: go, openCoin: openCoin, openAudit: openAudit, renderAudit: renderAudit, showOffline: showOffline };
 
+  // ---------- gate unlock form (iOS Home Screen icon has its own empty storage) ----------
+  function parseKeyInput(raw) {
+    var s = String(raw || "").trim().replace(/^["'<]+|["'>]+$/g, "").trim();
+    if (!s) return null;
+    var md = /[#&?]d=([^&#\s]+)/.exec(s);
+    if (md) return { kind: "d", value: safeDecode(md[1]).trim() };
+    var mt = /[#&?]t=([^&#\s]+)/.exec(s);
+    if (mt) return { kind: "t", value: safeDecode(mt[1]).trim() };
+    if (/[\s\/#?=&]/.test(s) || /^https?:/i.test(s)) return null;
+    return { kind: "raw", value: s };
+  }
+  function probePlanB(val) {
+    return fetch("./d/" + encodeURIComponent(val) + "/state.json?_=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok; }).catch(function () { return false; });
+  }
+  function probePlanA(val) {
+    return fetch("./api/state", { headers: { "Authorization": "Bearer " + val }, cache: "no-store" })
+      .then(function (r) { return r.status === 200; }).catch(function () { return false; });
+  }
+  function acceptKey(kind, val) {
+    if (kind === "d") {
+      dataPath = val; token = null; isPlanB = true;
+      try { localStorage.setItem(DATA_KEY, val); localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+    } else {
+      token = val; dataPath = null; isPlanB = false;
+      try { localStorage.setItem(TOKEN_KEY, val); localStorage.removeItem(DATA_KEY); } catch (e) {}
+    }
+    var err = $("gateErr"); if (err) { err.textContent = ""; err.classList.add("hidden"); }
+    $("gate").classList.add("hidden");
+    boot();
+  }
+  var gateBusy = false;
+  function gateError(msg) {
+    var err = $("gateErr"); if (!err) return;
+    err.textContent = msg; err.classList.remove("hidden");
+  }
+  function submitGate(e) {
+    if (e) e.preventDefault();
+    if (gateBusy) return;
+    var inp = $("gateInput");
+    var parsed = parseKeyInput(inp ? inp.value : "");
+    if (!parsed || !parsed.value) { gateError("Paste your private link (with #d= or #t=) or your key."); return; }
+    gateBusy = true;
+    var btn = $("gateBtn"); if (btn) { btn.disabled = true; btn.textContent = "Checking..."; }
+    gateError(""); if ($("gateErr")) $("gateErr").classList.add("hidden");
+    var val = parsed.value;
+    var done = function () { gateBusy = false; if (btn) { btn.disabled = false; btn.textContent = "Open Desk"; } };
+    var fail = function () { done(); gateError("That link or key didn't work. Copy the full private link and try again."); };
+    if (parsed.kind === "t") {
+      probePlanA(val).then(function (ok) { if (ok) { done(); acceptKey("t", val); } else fail(); }, fail);
+    } else if (parsed.kind === "d") {
+      probePlanB(val).then(function (ok) { if (ok) { done(); acceptKey("d", val); } else fail(); }, fail);
+    } else {
+      // Raw key/token: try Plan B static data first, then Plan A API
+      probePlanB(val).then(function (okB) {
+        if (okB) { done(); acceptKey("d", val); return; }
+        return probePlanA(val).then(function (okA) { if (okA) { done(); acceptKey("t", val); } else fail(); });
+      }, fail);
+    }
+  }
+  (function wireGate() {
+    var f = $("gateForm");
+    if (f) f.addEventListener("submit", submitGate);
+  })();
+
   // ---------- boot ----------
-  if (!token && !dataPath) { showGate(); return; }
-  if ("serviceWorker" in navigator && !isPlanB) navigator.serviceWorker.register("./sw.js").catch(function () {});
-  api("/api/settings").then(function (s) { S.settings = s; }).catch(function () {});
-  loadState().then(function () { loadChart(); loadHomeActivity(); stream(); });
-  if (!isPlanB) setInterval(loadState, 30000);
-  window.addEventListener("resize", debounce(function () { if (S.view === "home") loadChart(); renderCarousel(); }, 200));
+  var booted = false;
+  function boot() {
+    if (booted) return;
+    booted = true;
+    if ("serviceWorker" in navigator && !isPlanB) navigator.serviceWorker.register("./sw.js").catch(function () {});
+    api("/api/settings").then(function (s) { S.settings = s; }).catch(function () {});
+    loadState().then(function () { loadChart(); loadHomeActivity(); stream(); });
+    if (!isPlanB) setInterval(loadState, 30000);
+    window.addEventListener("resize", debounce(function () { if (S.view === "home") loadChart(); renderCarousel(); }, 200));
+  }
+  if (!token && !dataPath) { showGate(); }
+  else { boot(); }
 })();

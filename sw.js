@@ -1,6 +1,12 @@
 /* Service worker: Web Push display + click opens the coin link the server built (links.coin_url). */
+/* Version: desk-shell-v3 (bump to force clients to drop stale caches) */
+var CACHE_VERSION = "desk-shell-v3";
 self.addEventListener("install", function (e) { self.skipWaiting(); });
-self.addEventListener("activate", function (e) { e.waitUntil(self.clients.claim()); });
+self.addEventListener("activate", function (e) {
+  e.waitUntil(caches.keys().then(function (keys) {
+    return Promise.all(keys.filter(function (k) { return k !== CACHE_VERSION; }).map(function (k) { return caches.delete(k); }));
+  }).then(function () { return self.clients.claim(); }));
+});
 self.addEventListener("push", function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: "Desk", body: e.data ? e.data.text() : "" }; }
