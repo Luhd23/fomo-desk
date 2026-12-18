@@ -132,3 +132,14 @@ input[type=number],.cmd input{background:var(--card2);border:0;color:var(--fg);b
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;transition-delay:0ms!important}
 }
+
+/* Gate unlock form (iOS Home Screen / fresh storage) */
+.gate-card{width:100%;max-width:340px;margin:0 auto}
+.gate-form{display:flex;flex-direction:column;gap:10px;margin-top:18px;text-align:left}
+.gate-form input{width:100%;background:var(--card);color:var(--fg);border:1px solid var(--faint);border-radius:12px;padding:14px 14px;font-size:16px;outline:none;-webkit-appearance:none;appearance:none}
+.gate-form input:focus{border-color:var(--green)}
+.gate-form input::placeholder{color:var(--dim)}
+.gate-form button{width:100%;background:var(--green);color:#000;font-weight:700;font-size:17px;padding:14px;border-radius:12px}
+.gate-form button:active{opacity:.8}
+.gate .gate-err{color:var(--red);font-size:14px;margin:2px 0 0;text-align:center}
+.gate .gate-hint{font-size:13px;color:var(--dim);margin-top:18px;line-height:1.4}
