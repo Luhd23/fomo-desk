@@ -1,6 +1,6 @@
 /* Service worker: Web Push display + click opens the coin link the server built (links.coin_url). */
-/* Version: desk-shell-v4 (bump to force clients to drop stale caches) */
-var CACHE_VERSION = "desk-shell-v4";
+/* Version: desk-shell-v5 (bump to force clients to drop stale caches) */
+var CACHE_VERSION = "desk-shell-v5";
 self.addEventListener("install", function (e) { self.skipWaiting(); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
