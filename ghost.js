@@ -133,7 +133,7 @@
     if (raw < ex.min_ticket_usd && ex.below_min !== "skip") raw = ex.min_ticket_usd;
     return Math.round(raw * 100) / 100;
   }
-  function fmtAmount(a) { if (a === "" || a == null || a === "0") return "$0"; if (/\.$/.test(a) || /\.\d$/.test(a)) return "$" + a; var n = Number(a); return isNaN(n) ? "$" + a : "$" + n.toFixed(2); }
+  function fmtAmount(a) { if (a === "" || a == null || a === "0") return "$0"; if (T.typed && (/\.$/.test(a) || /\.\d$/.test(a))) return "$" + a; var n = Number(a); return isNaN(n) ? "$" + a : "$" + n.toFixed(2); }
 
   function buildPad() {
     var pad = $("qtPad"); if (pad.childNodes.length) return;
@@ -146,7 +146,7 @@
       if (k === "⌫") a = a.slice(0, -1);
       else if (k === ".") { if (a.indexOf(".") === -1) a = (a || "0") + "."; }
       else { if (a.replace(".", "").length >= 7) return; if (a.indexOf(".") !== -1 && a.split(".")[1].length >= 2) return; a = (a === "0" ? "" : a) + k; }
-      T.amount = a; paintAmount();
+      T.amount = a; T.typed = true; paintAmount();
       if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) {}
     });
   }
@@ -155,7 +155,7 @@
     var chips = [25, t, 100].filter(function (v, i, arr) { return arr.indexOf(v) === i; });
     $("qtChips").innerHTML = chips.map(function (v) { return '<button class="chip' + (v === t ? " ticket" : "") + '" data-amt="' + v + '">$' + v + (v === t ? " · ticket" : "") + "</button>"; }).join("");
   }
-  $("qtChips").addEventListener("click", function (e) { var b = e.target.closest(".chip"); if (!b) return; T.amount = String(b.dataset.amt); paintAmount(); });
+  $("qtChips").addEventListener("click", function (e) { var b = e.target.closest(".chip"); if (!b) return; T.amount = String(b.dataset.amt); T.typed = false; paintAmount(); });
   function paintAmount() {
     $("qtAmount").textContent = fmtAmount(T.amount);
     Array.prototype.forEach.call($("qtChips").children, function (c) { c.classList.toggle("on", String(c.dataset.amt) === T.amount); });
@@ -209,7 +209,7 @@
 
   function openTrade(mint) {
     buildPad(); paintChips();
-    T.amount = String(ticketSize()); paintAmount();
+    T.amount = String(ticketSize()); T.typed = false; paintAmount();
     var st = S.state; var mb = $("qtMode"); if (st) { mb.textContent = st.mode; mb.className = "badge " + (st.mode === "LIVE" ? "live" : "paper"); }
     resetSlider();
     $("qtDrawer").classList.remove("hidden"); $("qtBackdrop").classList.remove("hidden");
@@ -433,8 +433,10 @@
     var u = S.state && S.state.updatedAt;
     if (u !== lastTick) { lastTick = u; tick(); }
     addQuickButtons($("homeActivity")); addQuickButtons($("activityList")); addQuickButtons($("agentsList"));
+    if (S.view === "flow" && S.state && !document.querySelector("#flowNodes .fnode")) tick();
   }, 1500);
-  document.querySelectorAll("#tabs button").forEach(function (b) { b.addEventListener("click", function () { setTimeout(tick, 50); }); });
+  document.querySelectorAll("#tabs button, #openFlowHome").forEach(function (b) { b.addEventListener("click", function () { setTimeout(tick, 50); }); });
+  var _go = UI.go; UI.go = function (v) { var r = _go.apply(this, arguments); setTimeout(tick, 30); return r; };
   api("/api/settings").then(function (s) { S.settings = s; tick(); }).catch(function () {});
   refreshRecent();
   setInterval(refreshRecent, 30000);
