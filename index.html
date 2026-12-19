@@ -7,13 +7,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Desk">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#05060a">
 <meta name="referrer" content="no-referrer">
 <title>Desk</title>
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./app.css?v=3">
+<link rel="stylesheet" href="./app.css?v=4">
 </head>
 <body>
 <div id="gate" class="gate hidden">
@@ -33,7 +33,8 @@
 <header class="top">
   <div class="top-row">
     <div class="title"><span id="viewTitle">Home</span> <span id="modeBadge" class="badge paper">PAPER</span></div>
-    <button id="bell" class="icon-btn" aria-label="Activity"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg><span id="unreadDot" class="dot hidden"></span></button>
+    <span class="top-actions"><button id="quickTrade" class="qt-top" aria-label="Quick trade">⚡ Trade</button>
+    <button id="bell" class="icon-btn" aria-label="Activity"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg><span id="unreadDot" class="dot hidden"></span></button></span>
   </div>
   <div class="search"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg><input id="search" type="search" placeholder="Search coin, symbol or mint" autocomplete="off" enterkeyhint="search"></div>
 </header>
@@ -51,10 +52,18 @@
     <div class="ranges" id="ranges">
       <button data-r="LIVE" class="on">LIVE</button><button data-r="1H">1H</button><button data-r="4H">4H</button><button data-r="1D">1D</button><button data-r="1W">1W</button><button data-r="ALL">ALL</button>
     </div>
+    <div class="quick-row"><button id="quickTradeHome" class="qt-btn">⚡ Quick trade · Slide to buy</button><button id="openFlowHome" class="qt-btn alt">◇ Bot flow</button></div>
     <h2 class="section-h">Agents</h2>
     <div class="carousel" id="carousel"></div>
     <h2 class="section-h">Recent</h2>
     <div class="list" id="homeActivity"></div>
+  </section>
+
+  <section id="view-flow" class="view">
+    <div class="flow-head"><div><div class="label">Bot strategy</div><div class="flow-title">5-agent flow</div></div><div id="flowMode" class="flow-mode"></div></div>
+    <p class="flow-hint">Tap a node to inspect its live rules. Coins flow left to right on desktop, top to bottom on iPhone.</p>
+    <div id="flowCanvas" class="flow-canvas"><svg id="flowEdges" class="flow-edges" aria-hidden="true"></svg><div id="flowNodes" class="flow-nodes"></div></div>
+    <div id="flowInspector" class="flow-inspector hidden" role="dialog" aria-label="Node inspector"></div>
   </section>
 
   <section id="view-agents" class="view">
@@ -96,15 +105,31 @@
   <div id="sheetBody" class="sheet-body"></div>
 </div>
 
+<div id="qtBackdrop" class="qt-backdrop hidden"></div>
+<div id="qtDrawer" class="qt-drawer hidden" role="dialog" aria-modal="true" aria-label="Quick trade">
+  <div class="qt-grab"></div>
+  <div class="qt-head"><button id="qtClose" class="icon-btn" aria-label="Close">×</button><span>Quick trade</span><span id="qtMode" class="badge live">LIVE</span></div>
+  <div id="qtPicker" class="qt-picker"></div>
+  <div class="qt-coin"><div><div id="qtName" class="qt-name">Pick a coin</div><div id="qtSub" class="qt-sub"></div></div><div class="qt-amount-wrap"><div class="qt-amount-label">Amount</div><div id="qtAmount" class="qt-amount">$0</div></div></div>
+  <div id="qtStats" class="qt-stats"></div>
+  <div class="qt-chips" id="qtChips"></div>
+  <div class="qt-pad" id="qtPad"></div>
+  <div class="slide" id="slideTrack"><div class="slide-fill" id="slideFill"></div><div class="slide-label" id="slideLabel">Slide to buy ›››</div><div class="slide-knob" id="slideKnob" role="slider" aria-label="Slide to buy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">›</div></div>
+  <div class="qt-note">Slide to buy opens this coin's exact FOMO page. You tap buy on FOMO yourself; the desk never places orders or touches funds.</div>
+  <a id="qtFallback" class="btn-big hidden" target="_blank" rel="noopener">Open on FOMO</a>
+</div>
+
 <div id="toast" class="toast hidden"></div>
 
 <nav class="tabs" id="tabs">
   <button data-v="home" class="on"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></svg><span>Home</span></button>
+  <button data-v="flow"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 4h6v5H3zm12 0h6v5h-6zM7.5 11h9v2h-9zM3 15h6v5H3zm12 0h6v5h-6z"/></svg><span>Flow</span></button>
   <button data-v="agents"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 5h7v6H4zm9 0h7v6h-7zM4 13h7v6H4zm9 0h7v6h-7z"/></svg><span>Agents</span></button>
   <button data-v="activity"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 12h4l3-8 4 16 3-8h4v2h-2.6L14 22 10 6l-1.6 6H3z"/></svg><span>Activity</span></button>
   <button data-v="account"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6z"/></svg><span>Account</span></button>
 </nav>
-<script src="./chart.js?v=3"></script>
-<script src="./app.js?v=3"></script>
+<script src="./chart.js?v=4"></script>
+<script src="./app.js?v=4"></script>
+<script src="./ghost.js?v=4"></script>
 </body>
 </html>

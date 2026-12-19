@@ -141,7 +141,7 @@
   }
 
   // ---------- views ----------
-  var TITLES = { home: "Home", agents: "Agents", activity: "Activity", account: "Account" };
+  var TITLES = { home: "Home", flow: "Flow", agents: "Agents", activity: "Activity", account: "Account" };
   function go(v) {
     S.view = v;
     document.querySelectorAll(".view").forEach(function (s) { s.classList.toggle("active", s.id === "view-" + v); });
@@ -528,7 +528,9 @@
   function debounce(fn, ms) { var t; return function () { clearTimeout(t); t = setTimeout(fn, ms); }; }
 
   // Expose minimal sheet helpers for UI verification
-  window.DeskUI = { go: go, openCoin: openCoin, openAudit: openAudit, renderAudit: renderAudit, showOffline: showOffline };
+  window.DeskUI = { go: go, openCoin: openCoin, openAudit: openAudit, renderAudit: renderAudit, showOffline: showOffline,
+    api: api, S: S, isPlanB: function () { return isPlanB; }, itemHtml: itemHtml, esc: esc, money: money, pct: pct,
+    compactUsd: compactUsd, shortMint: shortMint, toast: toast, loadState: loadState, openSheet: openSheet };
 
   // ---------- gate unlock form (iOS Home Screen icon has its own empty storage) ----------
   function parseKeyInput(raw) {
