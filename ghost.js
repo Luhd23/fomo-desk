@@ -133,7 +133,7 @@
     if (raw < ex.min_ticket_usd && ex.below_min !== "skip") raw = ex.min_ticket_usd;
     return Math.round(raw * 100) / 100;
   }
-  function fmtAmount(a) { if (a === "" || a == null) return "$0"; return "$" + a; }
+  function fmtAmount(a) { if (a === "" || a == null || a === "0") return "$0"; if (/\.$/.test(a) || /\.\d$/.test(a)) return "$" + a; var n = Number(a); return isNaN(n) ? "$" + a : "$" + n.toFixed(2); }
 
   function buildPad() {
     var pad = $("qtPad"); if (pad.childNodes.length) return;
